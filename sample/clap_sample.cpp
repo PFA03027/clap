@@ -49,5 +49,11 @@ int main( int argc, char* argv[] )
 		std::cout << parser.option( 'o' ).short_name() << " is not set" << std::endl;
 	}
 
+	if ( parser.positional_argument( "input" ).has_value() ) {
+		std::cout << parser.positional_argument( "input" ).name() << " is set: " << ( *( parser.positional_argument( "input" ).value() ) ) << std::endl;
+	} else {
+		std::cout << parser.positional_argument( "input" ).name() << " is not set" << std::endl;
+	}
+
 	return 0;
 }

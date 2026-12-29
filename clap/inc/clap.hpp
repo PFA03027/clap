@@ -270,6 +270,10 @@ public:
 	{
 		return description_;
 	}
+	argument_attribute arg_attr( void ) const noexcept
+	{
+		return arg_attr_;
+	}
 
 	bool has_value() const noexcept
 	{
@@ -283,6 +287,12 @@ public:
 	std::optional<std::string> value() noexcept
 	{
 		return value_;
+	}
+
+	void set_value( std::string_view value_arg )
+	{
+		value_ = std::string( value_arg );
+		return;
 	}
 
 	std::string command_line_representation() const
@@ -366,27 +376,17 @@ public:
 		return prog_name_;
 	}
 
-	const option_data_raw& option( char short_name_opt ) const
+	const option_data_raw&              option( char short_name_opt ) const;
+	const option_data_raw&              option( std::string_view long_name_opt ) const;
+	const positional_argument_data_raw& positional_argument( std::string_view name_arg ) const;
+	const std::vector<std::string>&     parsed_positional_arguments( void ) const
 	{
-		auto it = short_name_map_.find( short_name_opt );
-		if ( it == short_name_map_.end() ) {
-			throw std::invalid_argument( std::string( 1, short_name_opt ) + " is not supported option" );
-		}
-
-		return *( it->second );
-	}
-	const option_data_raw& option( std::string_view long_name_opt ) const
-	{
-		auto it = long_name_map_.find( long_name_opt );
-		if ( it == long_name_map_.end() ) {
-			throw std::invalid_argument( std::string( long_name_opt ) + " is not supported option" );
-		}
-
-		return *( it->second );
+		return parsed_positional_arguments_;
 	}
 
 private:
 	void check_option_condition( void ) const;
+	void check_positional_argument_condition( void ) const;
 
 	std::string                                                          prog_name_;
 	std::string                                                          prog_description_;
@@ -577,12 +577,49 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 	if ( ans_positional_index > 0 ) {
 		for ( size_t i = ans_positional_index; i < static_cast<size_t>( argc ); i++ ) {
 			parsed_positional_arguments_.emplace_back( argv[i] );
+			size_t idx = i - ans_positional_index;
+			if ( idx < positional_arguments_.size() ) {
+				positional_arguments_[idx].set_value( argv[i] );
+			}
 		}
 	}
 
 	check_option_condition();
+	check_positional_argument_condition();
 
 	return ans_positional_index;
+}
+
+const option_data_raw& parser::option( char short_name_opt ) const
+{
+	auto it = short_name_map_.find( short_name_opt );
+	if ( it == short_name_map_.end() ) {
+		throw std::invalid_argument( std::string( 1, short_name_opt ) + " is not supported option" );
+	}
+
+	return *( it->second );
+}
+
+const option_data_raw& parser::option( std::string_view long_name_opt ) const
+{
+	auto it = long_name_map_.find( long_name_opt );
+	if ( it == long_name_map_.end() ) {
+		throw std::invalid_argument( std::string( long_name_opt ) + " is not supported option" );
+	}
+
+	return *( it->second );
+}
+
+const positional_argument_data_raw& parser::positional_argument( std::string_view name_arg ) const
+{
+	for ( auto& e : positional_arguments_ ) {
+		if ( e.name() == name_arg ) {
+			return e;
+		}
+	}
+
+	std::string err_msg = std::string( name_arg ) + " is not existed in the positional arguments list";
+	throw std::invalid_argument( err_msg );
 }
 
 void parser::check_option_condition( void ) const
@@ -606,6 +643,20 @@ void parser::check_option_condition( void ) const
 				// PASS
 			} else {
 				std::string err_msg = "--" + e.second->long_name() + " is required. but not set in command line";
+				throw std::runtime_error( err_msg );
+			}
+		}
+	}
+}
+
+void parser::check_positional_argument_condition( void ) const
+{
+	for ( auto& e : positional_arguments_ ) {
+		if ( e.arg_attr() == argument_attribute::required ) {
+			if ( e.has_value() ) {
+				// PASS
+			} else {
+				std::string err_msg = e.command_line_representation() + " is required. but it is not provided.";
 				throw std::runtime_error( err_msg );
 			}
 		}

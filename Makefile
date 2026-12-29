@@ -39,6 +39,6 @@ build-test: configure-cmake
 	cmake --build ${BUILD_DIR} -j ${JOBS} -v --target build-test
 
 sample: build/sample/clap_sample
-	build/sample/clap_sample
+	build/sample/clap_sample -oXxXx --output=YYYYY xxx
 
 build/sample/clap_sample: build-test
