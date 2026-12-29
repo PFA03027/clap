@@ -339,9 +339,9 @@ private:
 
 class parser {
 public:
-	parser( std::string_view default_prog_name_arg, std::string_view prog_description_arg )
-	  : prog_name_( default_prog_name_arg )
-	  , prog_description_( prog_description_arg )
+	parser( std::string_view default_command_name_arg, std::string_view command_description_arg )
+	  : command_name_( default_command_name_arg )
+	  , command_description_( command_description_arg )
 	  , short_name_map_()
 	  , long_name_map_()
 	  , positional_arguments_()
@@ -367,13 +367,13 @@ public:
 	 * @exception std::invalid_argument if there are any invalid arguments or options
 	 *
 	 * @note
-	 * program name is set to argv[0] if argc > 0 and argv is not nullptr. And then, it could be refered by parser::prog_name() method.
+	 * program name is set to argv[0] if argc > 0 and argv is not nullptr. And then, it could be refered by parser::command_name() method.
 	 */
 	size_t parse( int argc, const char* const argv[], bool is_ignore = true );
 
-	const std::string& prog_name() const noexcept
+	const std::string& command_name() const noexcept
 	{
-		return prog_name_;
+		return command_name_;
 	}
 
 	const option_data_raw&              option( char short_name_opt ) const;
@@ -388,8 +388,8 @@ private:
 	void check_option_condition( void ) const;
 	void check_positional_argument_condition( void ) const;
 
-	std::string                                                          prog_name_;
-	std::string                                                          prog_description_;
+	std::string                                                          command_name_;
+	std::string                                                          command_description_;
 	std::map<char, std::shared_ptr<option_data_raw>>                     short_name_map_;
 	std::map<std::string, std::shared_ptr<option_data_raw>, std::less<>> long_name_map_;
 	std::vector<positional_argument_data_raw>                            positional_arguments_;
@@ -435,7 +435,7 @@ void parser::add_positional_argument( std::string_view name_arg, std::string_vie
 
 std::string parser::make_help_message() const
 {
-	std::string help_message = "Usage: " + prog_name_;
+	std::string help_message = "Usage: " + command_name_;
 	if ( !short_name_map_.empty() ) {
 		for ( const auto& e : short_name_map_ ) {
 			if ( e.second->arg_attr() == argument_attribute::required ) {
@@ -456,7 +456,7 @@ std::string parser::make_help_message() const
 	for ( const auto& e : positional_arguments_ ) {
 		help_message += " " + e.command_line_representation();
 	}
-	help_message += "\n\n" + prog_description_ + "\n\nOptions:";
+	help_message += "\n\n" + command_description_ + "\n\nOptions:";
 	for ( const auto& e : short_name_map_ ) {
 		help_message += "\n";
 		help_message += e.second->help_message();
@@ -481,7 +481,7 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 	}
 
 	if ( argc >= 1 ) {
-		prog_name_ = argv[0];
+		command_name_ = argv[0];
 	}
 
 	size_t ans_positional_index = 0;
