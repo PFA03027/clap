@@ -22,13 +22,32 @@ int main( int argc, char* argv[] )
 	parser.add_option( 'o', "output", "Output file name" );
 	parser.add_positional_argument( "input", "Input file name", clap::argument_attribute::required );
 
-#if 0
+#if 1
 	try {
 		parser.parse( argc, argv );
 	} catch ( const std::exception& e ) {
 		std::cerr << e.what() << std::endl;
 		std::cerr << parser.make_help_message() << std::endl;
 		return 1;
+	}
+
+	std::cout << "program name: " << parser.prog_name() << std::endl;
+	if ( parser.option( 'h' ).has_value() ) {
+		std::cout << parser.option( 'h' ).short_name() << " is set: " << ( *( parser.option( 'h' ).value() ) ) << std::endl;
+	} else {
+		std::cout << parser.option( 'h' ).short_name() << " is not set" << std::endl;
+	}
+
+	if ( parser.option( 'v' ).has_value() ) {
+		std::cout << parser.option( 'v' ).short_name() << " is set: " << ( *( parser.option( 'v' ).value() ) ) << std::endl;
+	} else {
+		std::cout << parser.option( 'v' ).short_name() << " is not set" << std::endl;
+	}
+
+	if ( parser.option( 'o' ).has_value() ) {
+		std::cout << parser.option( 'o' ).short_name() << " is set: " << ( *( parser.option( 'o' ).value() ) ) << std::endl;
+	} else {
+		std::cout << parser.option( 'o' ).short_name() << " is not set" << std::endl;
 	}
 #else
 	std::cerr << parser.make_help_message() << std::endl;

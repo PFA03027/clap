@@ -12,6 +12,7 @@
 #ifndef COMMAND_LINE_ARGUMENTS_PARSER_HPP_
 #define COMMAND_LINE_ARGUMENTS_PARSER_HPP_
 
+#include <functional>   // for std::less
 #include <map>
 #include <memory>
 #include <optional>
@@ -49,15 +50,15 @@ public:
 	  , val_attr_( val_attr_arg )
 	  , value_( std::nullopt )
 	{
-		if ( short_name_arg == '\0' && long_name_.empty() ) {
+		if ( short_name_ == '\0' && long_name_.empty() ) {
 			throw std::invalid_argument( "At least one of short_name or long_name must be provided" );
 		}
-		if ( short_name_arg == '\0' ) {
+		if ( short_name_ == '\0' ) {
 			if ( long_name_.length() < 2 ) {
 				throw std::invalid_argument( "long_name must be at least 2 characters long" );
 			}
 		} else {
-			if ( ( '0' <= short_name_arg && short_name_arg <= '9' ) || ( 'A' <= short_name_arg && short_name_arg <= 'Z' ) || ( 'a' <= short_name_arg && short_name_arg <= 'z' ) ) {
+			if ( check_first_acceptable_char( short_name_ ) ) {
 			} else {
 				throw std::invalid_argument( "short_name must be a letter(a-z or A-Z) or digit(0-9)" );
 			}
@@ -201,6 +202,11 @@ public:
 		return message;
 	}
 
+	inline static bool check_first_acceptable_char( char a )
+	{
+		return ( '0' <= a && a <= '9' ) || ( 'A' <= a && a <= 'Z' ) || ( 'a' <= a && a <= 'z' );
+	}
+
 private:
 	argument_attribute         arg_attr_;
 	char                       short_name_;
@@ -306,32 +312,70 @@ private:
 
 class parser {
 public:
-	parser( std::string_view prog_name_arg, std::string_view prog_description_arg )
-	  : prog_name_( prog_name_arg )
+	parser( std::string_view default_prog_name_arg, std::string_view prog_description_arg )
+	  : prog_name_( default_prog_name_arg )
 	  , prog_description_( prog_description_arg )
 	  , short_name_map_()
 	  , long_name_map_()
 	  , positional_arguments_()
+	  , parsed_positional_arguments_()
 	{
 	}
 
-	void add_option( char short_name_arg, std::string_view long_name_arg, std::string_view description_arg,
-	                 argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
-	void add_option( char short_name_arg, std::string_view description_arg,
-	                 argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
-	void add_option( std::string_view long_name_arg, std::string_view description_arg,
-	                 argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
-	void add_positional_argument( std::string_view name_arg, std::string_view description_arg, argument_attribute arg_attr_arg );
-	void parse( int argc, char* argv[] );
-
+	void        add_option( char short_name_arg, std::string_view long_name_arg, std::string_view description_arg,
+	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	void        add_option( char short_name_arg, std::string_view description_arg,
+	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	void        add_option( std::string_view long_name_arg, std::string_view description_arg,
+	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	void        add_positional_argument( std::string_view name_arg, std::string_view description_arg, argument_attribute arg_attr_arg );
 	std::string make_help_message() const;
 
+	/**
+	 * @brief Parse command line arguments
+	 *
+	 * @param argc Number of command line arguments
+	 * @param argv Array of command line arguments
+	 * @return size_t index of the first positional argument in argv, or argc if there are no positional arguments
+	 * @exception std::invalid_argument if there are any invalid arguments or options
+	 *
+	 * @note
+	 * program name is set to argv[0] if argc > 0 and argv is not nullptr. And then, it could be refered by parser::prog_name() method.
+	 */
+	size_t parse( int argc, const char* const argv[], bool is_ignore = true );
+
+	const std::string& prog_name() const noexcept
+	{
+		return prog_name_;
+	}
+
+	const option_data_raw& option( char short_name_opt ) const
+	{
+		auto it = short_name_map_.find( short_name_opt );
+		if ( it == short_name_map_.end() ) {
+			throw std::invalid_argument( std::string( 1, short_name_opt ) + " is not supported option" );
+		}
+
+		return *( it->second );
+	}
+	const option_data_raw& option( std::string_view long_name_opt ) const
+	{
+		auto it = long_name_map_.find( long_name_opt );
+		if ( it == long_name_map_.end() ) {
+			throw std::invalid_argument( std::string( long_name_opt ) + " is not supported option" );
+		}
+
+		return *( it->second );
+	}
+
 private:
-	std::string                                             prog_name_;
-	std::string                                             prog_description_;
-	std::map<char, std::shared_ptr<option_data_raw>>        short_name_map_;
-	std::map<std::string, std::shared_ptr<option_data_raw>> long_name_map_;
-	std::vector<positional_argument_data_raw>               positional_arguments_;
+	std::string                                                          prog_name_;
+	std::string                                                          prog_description_;
+	std::map<char, std::shared_ptr<option_data_raw>>                     short_name_map_;
+	std::map<std::string, std::shared_ptr<option_data_raw>, std::less<>> long_name_map_;
+	std::vector<positional_argument_data_raw>                            positional_arguments_;
+
+	std::vector<std::string> parsed_positional_arguments_;
 };
 
 // =====================================================================
@@ -400,6 +444,124 @@ std::string parser::make_help_message() const
 		help_message += e.help_message();
 	}
 	return help_message;
+}
+
+size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
+{
+	if ( argc <= 0 || argv == nullptr ) {
+		throw std::invalid_argument( "Invalid argc or argv" );
+	}
+
+	if ( argc >= 1 ) {
+		prog_name_ = argv[0];
+	}
+	if ( argc == 1 ) {
+		return 1;
+	}
+
+	size_t ans_positional_index = 0;
+
+	for ( size_t i = 1; i < static_cast<size_t>( argc ); i++ ) {
+		if ( argv[i] == nullptr ) {
+			throw std::invalid_argument( "argv[" + std::to_string( i ) + "] is nullptr" );
+		}
+		char first_char = argv[i][0];
+		if ( first_char == '-' ) {
+			char second_char = argv[i][1];
+			if ( second_char == '-' ) {
+				char third_char = argv[i][2];
+				if ( third_char == '\0' ) {
+					// found arguments "--" separator
+					ans_positional_index = i;
+					break;
+				} else if ( option_data_raw::check_first_acceptable_char( third_char ) ) {
+					// long option
+					// pick up the end potion of long name option
+					std::string_view cur_arg( &argv[i][2] );
+					const auto       end_pos      = cur_arg.find_first_of( '=' );
+					std::string_view cur_arg_name = ( end_pos != std::string_view::npos ) ? std::string_view( &argv[i][2], end_pos ) : std::string_view( cur_arg );
+					auto             it           = long_name_map_.find( cur_arg_name );
+					if ( it != long_name_map_.end() ) {
+						std::string_view cur_value = ( end_pos != std::string_view::npos ) ? std::string_view( &argv[i][2 + end_pos + 1] ) : std::string_view();
+						bool             ret       = it->second->try_set_value( cur_value );
+						if ( !ret ) {
+							std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is already set. ignore the value '";
+							err_msg += cur_value;
+							err_msg += "'";
+							if ( is_ignore ) {
+								std::cerr << err_msg << std::endl;
+							} else {
+								throw std::runtime_error( err_msg );
+							}
+						}
+					} else {
+						std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is unknown option...";
+						if ( is_ignore ) {
+							std::cerr << err_msg << std::endl;
+						} else {
+							throw std::runtime_error( err_msg );
+						}
+					}
+				} else {
+					// Suspicious string..., skip parse
+					std::string err_msg = std::to_string( i ) + " argument is invalid...";
+					if ( is_ignore ) {
+						std::cerr << err_msg << std::endl;
+					} else {
+						throw std::runtime_error( err_msg );
+					}
+				}
+			} else if ( option_data_raw::check_first_acceptable_char( second_char ) ) {
+				// short option(s)
+				auto it = short_name_map_.find( second_char );
+				if ( it != short_name_map_.end() ) {
+					std::string_view cur_value( &argv[i][2] );
+					bool             ret = it->second->try_set_value( cur_value );
+					if ( !ret ) {
+						std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is already set. ignore the value '";
+						err_msg += cur_value;
+						err_msg += "'";
+						if ( is_ignore ) {
+							std::cerr << err_msg << std::endl;
+						} else {
+							throw std::runtime_error( err_msg );
+						}
+					}
+				} else {
+					// unknown option
+					std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is unknown option...";
+					if ( is_ignore ) {
+						std::cerr << err_msg << std::endl;
+					} else {
+						throw std::runtime_error( err_msg );
+					}
+				}
+			} else {
+				// Suspicious option..., skip parse
+				std::string err_msg = std::to_string( i ) + " argument is invalid...";
+				if ( is_ignore ) {
+					std::cerr << err_msg << std::endl;
+				} else {
+					throw std::runtime_error( err_msg );
+				}
+			}
+		} else {
+			// found start of positional arguments
+			ans_positional_index = i;
+			break;
+		}
+	}
+	if ( ans_positional_index > 0 ) {
+#if 1
+		for ( size_t i = ans_positional_index; i < static_cast<size_t>( argc ); i++ ) {
+			parsed_positional_arguments_.emplace_back( argv[i] );
+		}
+#else
+		parsed_positional_arguments_ = std::vector( &argv[ans_positional_index], &ans_positional_index[argc] );
+#endif
+	}
+
+	return ans_positional_index;
 }
 
 }   // namespace clap
