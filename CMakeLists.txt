@@ -13,4 +13,4 @@ enable_testing()
 # include(${BUILD_CONFIG}.cmake)
 
 add_subdirectory(clap)
-# add_subdirectory(sample EXCLUDE_FROM_ALL)
+add_subdirectory(sample EXCLUDE_FROM_ALL)
