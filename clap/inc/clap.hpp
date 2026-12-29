@@ -113,6 +113,23 @@ public:
 		if ( value_.has_value() ) {
 			return false;
 		}
+		switch ( val_attr_ ) {
+			case value_attribute::required: {
+				if ( value_arg.empty() ) {
+					std::string err_msg = "-" + std::string( 1, short_name_ ) + " or --" + long_name_ + " requres a value. but it's empty.";
+					throw std::runtime_error( err_msg );
+				}
+			} break;
+			case value_attribute::optional: {
+			} break;
+			case value_attribute::none:
+			default: {
+				if ( !value_arg.empty() ) {
+					std::string err_msg = "-" + std::string( 1, short_name_ ) + " or --" + long_name_ + " not requres a value. but it has a value: " + std::string( value_arg );
+					throw std::runtime_error( err_msg );
+				}
+			} break;
+		}
 		value_ = std::string( value_arg );
 		return true;
 	}
@@ -323,11 +340,11 @@ public:
 	}
 
 	void        add_option( char short_name_arg, std::string_view long_name_arg, std::string_view description_arg,
-	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	                        value_attribute val_attr_arg = value_attribute::none, argument_attribute arg_attr_arg = argument_attribute::optional );
 	void        add_option( char short_name_arg, std::string_view description_arg,
-	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	                        value_attribute val_attr_arg = value_attribute::none, argument_attribute arg_attr_arg = argument_attribute::optional );
 	void        add_option( std::string_view long_name_arg, std::string_view description_arg,
-	                        argument_attribute arg_attr_arg = argument_attribute::optional, value_attribute val_attr_arg = value_attribute::none );
+	                        value_attribute val_attr_arg = value_attribute::none, argument_attribute arg_attr_arg = argument_attribute::optional );
 	void        add_positional_argument( std::string_view name_arg, std::string_view description_arg, argument_attribute arg_attr_arg );
 	std::string make_help_message() const;
 
@@ -382,7 +399,7 @@ private:
 // Implementation
 
 void parser::add_option( char short_name_arg, std::string_view long_name_arg, std::string_view description_arg,
-                         argument_attribute arg_attr_arg, value_attribute val_attr_arg )
+                         value_attribute val_attr_arg, argument_attribute arg_attr_arg )
 {
 	auto option = std::make_shared<option_data_raw>( short_name_arg, long_name_arg, description_arg, arg_attr_arg, val_attr_arg );
 	if ( short_name_arg != '\0' ) {
@@ -399,14 +416,14 @@ void parser::add_option( char short_name_arg, std::string_view long_name_arg, st
 	}
 }
 
-void parser::add_option( char short_name_arg, std::string_view description_arg, argument_attribute arg_attr_arg, value_attribute val_attr_arg )
+void parser::add_option( char short_name_arg, std::string_view description_arg, value_attribute val_attr_arg, argument_attribute arg_attr_arg )
 {
-	add_option( short_name_arg, "", description_arg, arg_attr_arg, val_attr_arg );
+	add_option( short_name_arg, "", description_arg, val_attr_arg, arg_attr_arg );
 }
 
-void parser::add_option( std::string_view long_name_arg, std::string_view description_arg, argument_attribute arg_attr_arg, value_attribute val_attr_arg )
+void parser::add_option( std::string_view long_name_arg, std::string_view description_arg, value_attribute val_attr_arg, argument_attribute arg_attr_arg )
 {
-	add_option( '\0', long_name_arg, description_arg, arg_attr_arg, val_attr_arg );
+	add_option( '\0', long_name_arg, description_arg, val_attr_arg, arg_attr_arg );
 }
 
 void parser::add_positional_argument( std::string_view name_arg, std::string_view description_arg, argument_attribute arg_attr_arg )
@@ -485,9 +502,7 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 						std::string_view cur_value = ( end_pos != std::string_view::npos ) ? std::string_view( &argv[i][2 + end_pos + 1] ) : std::string_view();
 						bool             ret       = it->second->try_set_value( cur_value );
 						if ( !ret ) {
-							std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is already set. ignore the value '";
-							err_msg += cur_value;
-							err_msg += "'";
+							std::string err_msg = std::to_string( i ) + " argument(" + argv[i] + ") is already set. ignore the value '" + std::string( cur_value ) + "'";
 							if ( is_ignore ) {
 								std::cerr << err_msg << std::endl;
 							} else {

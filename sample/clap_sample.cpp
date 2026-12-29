@@ -19,7 +19,7 @@ int main( int argc, char* argv[] )
 	clap::parser parser( "clap_sample", "Sample code for Command Line Arguments Parser（clap.hpp）" );
 	parser.add_option( 'h', "help", "Show this help message" );
 	parser.add_option( 'v', "version", "Show version information" );
-	parser.add_option( 'o', "output", "Output file name" );
+	parser.add_option( 'o', "output", "Output file name", clap::value_attribute::required );
 	parser.add_positional_argument( "input", "Input file name", clap::argument_attribute::required );
 
 #if 1
