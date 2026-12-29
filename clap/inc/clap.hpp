@@ -443,8 +443,26 @@ std::string parser::make_help_message() const
 			}
 			help_message += " " + e.second->command_line_representation();
 		}
+		for ( const auto& e : long_name_map_ ) {
+			if ( e.second->arg_attr() == argument_attribute::required ) {
+				continue;
+			}
+			if ( e.second->short_name() != '\0' ) {
+				continue;
+			}
+			help_message += " " + e.second->command_line_representation();
+		}
 		for ( const auto& e : short_name_map_ ) {
 			if ( e.second->arg_attr() != argument_attribute::required ) {
+				continue;
+			}
+			help_message += " " + e.second->command_line_representation();
+		}
+		for ( const auto& e : long_name_map_ ) {
+			if ( e.second->arg_attr() != argument_attribute::required ) {
+				continue;
+			}
+			if ( e.second->short_name() != '\0' ) {
 				continue;
 			}
 			help_message += " " + e.second->command_line_representation();
