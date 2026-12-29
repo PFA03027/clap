@@ -386,6 +386,8 @@ public:
 	}
 
 private:
+	void check_option_condition( void ) const;
+
 	std::string                                                          prog_name_;
 	std::string                                                          prog_description_;
 	std::map<char, std::shared_ptr<option_data_raw>>                     short_name_map_;
@@ -436,6 +438,15 @@ std::string parser::make_help_message() const
 	std::string help_message = "Usage: " + prog_name_;
 	if ( !short_name_map_.empty() ) {
 		for ( const auto& e : short_name_map_ ) {
+			if ( e.second->arg_attr() == argument_attribute::required ) {
+				continue;
+			}
+			help_message += " " + e.second->command_line_representation();
+		}
+		for ( const auto& e : short_name_map_ ) {
+			if ( e.second->arg_attr() != argument_attribute::required ) {
+				continue;
+			}
 			help_message += " " + e.second->command_line_representation();
 		}
 		if ( positional_arguments_.size() > 0 ) {
@@ -471,9 +482,6 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 
 	if ( argc >= 1 ) {
 		prog_name_ = argv[0];
-	}
-	if ( argc == 1 ) {
-		return 1;
 	}
 
 	size_t ans_positional_index = 0;
@@ -567,16 +575,41 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 		}
 	}
 	if ( ans_positional_index > 0 ) {
-#if 1
 		for ( size_t i = ans_positional_index; i < static_cast<size_t>( argc ); i++ ) {
 			parsed_positional_arguments_.emplace_back( argv[i] );
 		}
-#else
-		parsed_positional_arguments_ = std::vector( &argv[ans_positional_index], &ans_positional_index[argc] );
-#endif
 	}
 
+	check_option_condition();
+
 	return ans_positional_index;
+}
+
+void parser::check_option_condition( void ) const
+{
+	for ( auto& e : short_name_map_ ) {
+		if ( e.second->arg_attr() == argument_attribute::required ) {
+			if ( e.second->has_value() ) {
+				// PASS
+			} else {
+				std::string err_msg = "-" + std::string( 1, e.second->short_name() ) + " is required. but not set in command line";
+				throw std::runtime_error( err_msg );
+			}
+		}
+	}
+	for ( auto& e : long_name_map_ ) {
+		if ( e.second->short_name() != '\0' ) {
+			continue;
+		}
+		if ( e.second->arg_attr() == argument_attribute::required ) {
+			if ( e.second->has_value() ) {
+				// PASS
+			} else {
+				std::string err_msg = "--" + e.second->long_name() + " is required. but not set in command line";
+				throw std::runtime_error( err_msg );
+			}
+		}
+	}
 }
 
 }   // namespace clap
