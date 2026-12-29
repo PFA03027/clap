@@ -342,6 +342,7 @@ public:
 	parser( std::string_view default_command_name_arg, std::string_view command_description_arg )
 	  : command_name_( default_command_name_arg )
 	  , command_description_( command_description_arg )
+	  , cur_command_name_( default_command_name_arg )
 	  , short_name_map_()
 	  , long_name_map_()
 	  , positional_arguments_()
@@ -356,6 +357,8 @@ public:
 	void        add_option( std::string_view long_name_arg, std::string_view description_arg,
 	                        value_attribute val_attr_arg = value_attribute::none, argument_attribute arg_attr_arg = argument_attribute::optional );
 	void        add_positional_argument( std::string_view name_arg, std::string_view description_arg, argument_attribute arg_attr_arg );
+	std::string make_command_line_style_message() const;
+	std::string make_arguments_help_message() const;
 	std::string make_help_message() const;
 
 	/**
@@ -375,6 +378,14 @@ public:
 	{
 		return command_name_;
 	}
+	const std::string& command_description() const noexcept
+	{
+		return command_description_;
+	}
+	const std::string& current_command_name() const noexcept
+	{
+		return cur_command_name_;
+	}
 
 	const option_data_raw&              option( char short_name_opt ) const;
 	const option_data_raw&              option( std::string_view long_name_opt ) const;
@@ -390,6 +401,7 @@ private:
 
 	std::string                                                          command_name_;
 	std::string                                                          command_description_;
+	std::string                                                          cur_command_name_;
 	std::map<char, std::shared_ptr<option_data_raw>>                     short_name_map_;
 	std::map<std::string, std::shared_ptr<option_data_raw>, std::less<>> long_name_map_;
 	std::vector<positional_argument_data_raw>                            positional_arguments_;
@@ -433,9 +445,9 @@ void parser::add_positional_argument( std::string_view name_arg, std::string_vie
 	positional_arguments_.emplace_back( name_arg, description_arg, arg_attr_arg );
 }
 
-std::string parser::make_help_message() const
+std::string parser::make_command_line_style_message() const
 {
-	std::string help_message = "Usage: " + command_name_;
+	std::string help_message = command_name_;
 	if ( !short_name_map_.empty() ) {
 		for ( const auto& e : short_name_map_ ) {
 			if ( e.second->arg_attr() == argument_attribute::required ) {
@@ -474,7 +486,12 @@ std::string parser::make_help_message() const
 	for ( const auto& e : positional_arguments_ ) {
 		help_message += " " + e.command_line_representation();
 	}
-	help_message += "\n\n" + command_description_ + "\n\nOptions:";
+	return help_message;
+}
+
+std::string parser::make_arguments_help_message() const
+{
+	std::string help_message;
 	for ( const auto& e : short_name_map_ ) {
 		help_message += "\n";
 		help_message += e.second->help_message();
@@ -492,6 +509,14 @@ std::string parser::make_help_message() const
 	return help_message;
 }
 
+std::string parser::make_help_message() const
+{
+	std::string help_message = "Usage: " + make_command_line_style_message();
+	help_message += "\n\n" + command_description_ + "\n\nOptions:";
+	help_message += make_arguments_help_message();
+	return help_message;
+}
+
 size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 {
 	if ( argc <= 0 || argv == nullptr ) {
@@ -499,7 +524,7 @@ size_t parser::parse( int argc, const char* const argv[], bool is_ignore )
 	}
 
 	if ( argc >= 1 ) {
-		command_name_ = argv[0];
+		cur_command_name_ = argv[0];
 	}
 
 	size_t ans_positional_index = 0;

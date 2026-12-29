@@ -30,7 +30,7 @@ int main( int argc, char* argv[] )
 		return 1;
 	}
 
-	std::cout << "program name: " << parser.command_name() << std::endl;
+	std::cout << "program name: " << parser.current_command_name() << std::endl;
 	if ( parser.option( 'h' ).has_value() ) {
 		std::cout << parser.option( 'h' ).short_name() << " is set: " << ( *( parser.option( 'h' ).value() ) ) << std::endl;
 	} else {

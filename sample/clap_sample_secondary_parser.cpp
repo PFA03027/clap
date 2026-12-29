@@ -20,10 +20,10 @@
 
 int main( int argc, char* argv[] )
 {
-	clap::parser help_parser( "clap_sample", "Sample code for Command Line Arguments Parser（clap.hpp）" );
+	clap::parser help_parser( "clap_sample_secondary_parser", "Sample code for Command Line Arguments Parser（clap.hpp）with secondary parser" );
 	help_parser.add_option( 'h', "help", "Show this help message" );
 
-	clap::parser global_parser( "clap_sample", "Sample code for Command Line Arguments Parser（clap.hpp）" );
+	clap::parser global_parser( "clap_sample_secondary_parser", "Sample code for Command Line Arguments Parser（clap.hpp）with secondary parser" );
 	global_parser.add_option( 'v', "version", "Show version information" );
 	global_parser.add_option( 'o', "output", "Output file name" );
 	global_parser.add_positional_argument( "command", "Sub-command XXX, YYY, ZZZ", clap::argument_attribute::required );
@@ -40,9 +40,18 @@ int main( int argc, char* argv[] )
 		// If the help option is specified, we don't need to parse the rest of the arguments.
 	}
 	if ( help_parser.option( 'h' ).has_value() ) {
-		std::cerr << global_parser.make_help_message() << std::endl;
+		std::cerr << global_parser.command_description() << std::endl;
+		std::cerr << std::endl;
+		std::cerr << "Usage: " << help_parser.make_command_line_style_message() << std::endl;
+		std::cerr << "Usage: " << global_parser.make_command_line_style_message() << std::endl;
+		std::cerr << " Options:";
+		std::cerr << help_parser.make_arguments_help_message() << std::endl;
+		std::cerr << global_parser.make_arguments_help_message() << std::endl;
+
+		std::cerr << std::endl;
 		std::cerr << "Sub-command XXX, YYY, ZZZ help:" << std::endl;
-		std::cerr << sub_command_parser.make_help_message() << std::endl;
+		std::cerr << " Sub-command Options:";
+		std::cerr << sub_command_parser.make_arguments_help_message() << std::endl;
 		return 0;
 	}
 
@@ -72,7 +81,7 @@ int main( int argc, char* argv[] )
 		return 1;
 	}
 
-	std::cout << "program name: " << global_parser.command_name() << std::endl;
+	std::cout << "program name: " << global_parser.current_command_name() << std::endl;
 	if ( global_parser.option( 'v' ).has_value() ) {
 		std::cout << global_parser.option( 'v' ).short_name() << " is set: " << ( *( global_parser.option( 'v' ).value() ) ) << std::endl;
 	} else {
